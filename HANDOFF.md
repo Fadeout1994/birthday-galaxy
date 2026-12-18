@@ -66,7 +66,10 @@ git commit -m "描述改动"
 git push
 ```
 
-推送后 GitHub Pages 自动重新部署，通常 1–2 分钟生效。线上地址为 `https://fadeout1994.github.io/birthday-galaxy/`（注意：仓库属主是 `Fadeout1994`，但 Pages 域名显示为 `fadeout1994`，这是账户关联账号的显示差异，以实际返回的 `html_url` 为准）。
+推送后 GitHub Pages 自动重新部署，通常 1–2 分钟生效。
+
+> 网络提示：当前环境访问 `github.com:443` 的 git 通道会偶发连接重置，但 `api.github.com` 正常。若 `git push` 失败，可改用 GitHub Contents API 提交文件：
+> `PUT /repos/<owner>/<repo>/contents/<path>`，请求体含 `message`、`content`（base64）、`branch`；更新已有文件时还要带上该文件的 `sha`。本文件的更新就是这样完成的。线上地址为 `https://fadeout1994.github.io/birthday-galaxy/`（注意：仓库属主是 `Fadeout1994`，但 Pages 域名显示为 `fadeout1994`，这是账户关联账号的显示差异，以实际返回的 `html_url` 为准）。
 
 验证线上：
 
