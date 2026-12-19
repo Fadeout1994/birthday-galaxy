@@ -36,6 +36,7 @@ site/
 ## 三、已实现功能
 
 - 三层粒子生日蛋糕（约 13000 粒子）、奶油花边、蜡烛火焰、糖粒、漂浮星光，开场星尘汇聚
+- **满天星河背景**：9000 颗星点铺满整个视锥（长尾尺寸分布 + 闪烁）+ 90 个柔和大光斑缓慢上浮；两层均随主题配色平滑换色（参考页面 `bigSnow` 同款思路）
 - 拖拽旋转、滚轮/双指缩放、点击撒星光（点击不会暂停旋转，移动超过 3px 才算拖拽）
 - 蛋糕 ↔ 旋臂星系平滑变形（X）
 - 粒子烟花秀，最后一发用粒子写出祝福文字
@@ -53,27 +54,29 @@ site/
 | 工具栏 / 弹窗 HTML | `build/src/body.html` |
 | 全部应用逻辑（配色 `PALETTES`、着色器 `vert`/`frag`、蛋糕/烟花/音乐/交互/主循环） | `build/src/app.js` |
 | 渲染器创建（WPS 兼容关键，勿改参数） | `app.js` 顶部 `new THREE.WebGLRenderer(...)` |
+| 背景星空（9000 星点 + 90 光斑，含主题换色） | `app.js` 约 253–330 行；换色联动在 `setTheme()`（约 618–626 行）与 `loop()`（约 719–724 行） |
 | 构建脚本 | `build/bundle.mjs` |
 
-改配色：`PALETTES` 数组，每项 `{name, colors:[4个 hex]}`，顺序决定圆点排列。着色器 `pal()` 按 4 色循环渐变。改完运行 `node build/bundle.mjs` 重新生成 `site/index.html` 与 `site/assets/*`。
+改配色：`PALETTES` 数组，每项 `{name, colors:[4个 hex]}`，顺序决定圆点排列。着色器 `pal()` 按 4 色循环渐变。背景层 `bgMat`/`bokehMat` 的 `uPalFrom`/`uPalTo` 必须与主粒子同步更新（`setTheme()` 和 `loop()` 里已处理，勿遗漏）。改完运行 `node build/bundle.mjs` 重新生成 `site/index.html` 与 `site/assets/*`（产物文件名带内容 hash，旧的 `assets/index-*.js` 需删除）。
 
 ## 五、认证与发布流程
 
 GitHub 登录凭证已存于 **Git Credential Manager**（账号 `Fadeout1994`），无需重新登录。如需重新登录：`git credential-manager github login`。
 
-改完代码后发布：
+改完代码后发布（**用 API 脚本，不要用 git push**）：
 
 ```bash
-cd "D:\00_claude\261219_fire\birthday-galaxy\site"
-git add -A
-git commit -m "描述改动"
-git push
+cd "D:\00_claude\261219_fire\birthday-galaxy"
+node build/bundle.mjs                      # 重新构建（先删旧的 site/assets/index-*.js）
+
+# 编辑 publish-api.mjs 的 upload 列表为新产物文件名，然后：
+export GH_TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill 2>/dev/null | grep '^password=' | cut -d= -f2)
+node publish-api.mjs
 ```
 
-推送后 GitHub Pages 自动重新部署，通常 1–2 分钟生效。
+> 为什么不用 `git push`：`github.com:443` 的 git 通道在当前环境会连接重置/被重置；且本地仓库与远端历史已分叉（远端曾多次用 API 直接提交），`git push` 会报 non-fast-forward。`publish-api.mjs` 走 `api.github.com`（正常），用 Git Data API 一次性提交 index.html / README / HANDOFF / assets 全部文件并快进 main，无需本地与远端同步。脚本里 `remove` 数组仅用于删除远端确实存在的文件——文件已不存在时要清空它，否则 tree 创建会报 `422 BadObjectState`。
 
-> 网络提示：当前环境访问 `github.com:443` 的 git 通道会偶发连接重置，但 `api.github.com` 正常。若 `git push` 失败，可改用 GitHub Contents API 提交文件：
-> `PUT /repos/<owner>/<repo>/contents/<path>`，请求体含 `message`、`content`（base64）、`branch`；更新已有文件时还要带上该文件的 `sha`。本文件的更新就是这样完成的。线上地址为 `https://fadeout1994.github.io/birthday-galaxy/`（注意：仓库属主是 `Fadeout1994`，但 Pages 域名显示为 `fadeout1994`，这是账户关联账号的显示差异，以实际返回的 `html_url` 为准）。
+线上地址为 `https://fadeout1994.github.io/birthday-galaxy/`（注意：仓库属主是 `Fadeout1994`，但 Pages 域名显示为 `fadeout1994`，这是账户关联账号的显示差异，以实际返回的 `html_url` 为准）。推送后 GitHub Pages 自动重新部署，通常 1–2 分钟生效。
 
 验证线上：
 
@@ -83,9 +86,10 @@ curl -s -o /dev/null -w "%{http_code}" https://fadeout1994.github.io/birthday-ga
 
 ## 六、注意事项
 
-- 页面零外部依赖（Three.js 打包、字体 base64）；禁止改回任何 CDN 外链，WPS/受限 WebView 会拦截导致报错。
+- 页面零外部依赖（Three.js r170 打包、字体 base64）；禁止改回任何 CDN 外链，WPS/受限 WebView 会拦截导致报错。
 - 渲染器参数必须保持与参考页面一致（`antialias:false, alpha:false`），不要改回 `antialias:true/alpha:true`。
 - `index.html` 使用 ES module，需经 HTTP(S) 访问（GitHub Pages 或本地 http.server），`file://` 双击打开不可用——参考页面同样如此。
+- 当前产物：`assets/index-69ec2874.js`（724KB）+ `assets/index-fef6010d.css`（64KB）。文件名由内容 hash 决定，每次重建会变。
+- 测试脚本（`*.mjs`）用 CDP 驱动无头 Chrome（端口 9333–9342）：`wps-test.mjs` 用 Fetch 拦截模拟 WPS 无外网环境；`desktop-test.mjs` 测宽屏与主题切换。页面已零外链，不会再出现「CDN 加载失败」类错误遮罩；若报错遮罩出现，说明渲染器初始化失败，优先核对渲染器参数与 WebGL2 支持。
 - 自动模式曾拦截过"创建公开仓库"和 Artifact 发布，原因是未明确授权公开可见性；后续创建公开资源需用户明确说"公开"。
-- 测试脚本（`*.mjs`）用 CDP 驱动无头 Chrome，端口 9333–9338；偶发 Three.js CDN 加载失败会显示错误遮罩，重跑即可。
 - 用户偏好：回复用简体中文；改动前不需要反复确认，做完直接给结果；公开仓库需明确授权。
