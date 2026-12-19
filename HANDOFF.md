@@ -16,10 +16,14 @@
 
 ```
 site/
-├── index.html    # 完整单文件网页（HTML/CSS/JS/GLSL 全在里面）
-├── README.md     # 项目说明
-└── HANDOFF.md    # 本文件
+├── index.html                       # 完整网页（HTML/CSS/JS/GLSL 全在里面）
+├── vendor/three.min.js              # Three.js 0.149.0（本地，勿走 CDN）
+├── assets/great-vibes-latin.woff2   # 标题字体（本地）
+├── README.md                        # 项目说明
+└── HANDOFF.md                       # 本文件
 ```
+
+> **WPS 兼容性（2026-12-19 修复）**：此前页面从 cdn.jsdelivr.net 加载 Three.js，WPS 内置浏览器会拦截该外部 CDN，导致 `window.THREE` 为空、触发页内的「无法启动 3D 星河场景」错误遮罩。参考页面（Vite 打包）不依赖外部 CDN 所以正常。现已将 Three.js 与字体本地化（与参考页面同架构），并保留 unpkg 备用回退；实测页面外部请求为 0。**不要**把 `vendor/` 或 `assets/` 移出仓库。
 
 工作目录里另有预览/测试用的文件（`birthday-galaxy/` 下的 `preview*.png`、`t*.png`、`theme-*.png`、`*.mjs`、`review.html`、`server.log` 等），**不要提交到仓库**。本地预览服务：`python -m http.server 8899`，确认页 `http://127.0.0.1:8899/review.html`。
 
@@ -79,7 +83,7 @@ curl -s -o /dev/null -w "%{http_code}" https://fadeout1994.github.io/birthday-ga
 
 ## 六、注意事项
 
-- 页面依赖 CDN 加载 Three.js 和字体，离线不可用；如需完全离线可把资源下载到本地。
+- 页面资源已全部本地化（`vendor/three.min.js`、`assets/*.woff2`），可离线运行；禁止改回 jsdelivr 等外链，WPS/受限 WebView 会拦截导致报错。
 - 自动模式曾拦截过"创建公开仓库"和 Artifact 发布，原因是未明确授权公开可见性；后续创建公开资源需用户明确说"公开"。
 - 测试脚本（`*.mjs`）用 CDP 驱动无头 Chrome，端口 9333–9338；偶发 Three.js CDN 加载失败会显示错误遮罩，重跑即可。
 - 用户偏好：回复用简体中文；改动前不需要反复确认，做完直接给结果；公开仓库需明确授权。

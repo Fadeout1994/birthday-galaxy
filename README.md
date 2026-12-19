@@ -29,11 +29,20 @@
 
 ## 运行
 
-单文件页面，直接用浏览器打开 `index.html` 即可（需要联网加载 Three.js 与字体）。
+直接用浏览器打开 `index.html` 即可。Three.js 与字体均已本地化（`vendor/`、`assets/`），**无外部 CDN 依赖**，可离线运行，在 WPS 内置浏览器等受限 WebView 中同样可用。
 
 ## 技术
 
-- Three.js（CDN）
+- Three.js（本地 `vendor/three.min.js`，与参考页面同域的加载架构；缺失时自动回退 unpkg 备用 CDN）
+- Great Vibes 字体（本地 woff2）
 - 自定义 GLSL 粒子着色器
 - Web Audio API
 - 纯 HTML / CSS / JavaScript，无构建步骤
+
+## 文件结构
+
+```
+index.html                       # 完整单文件网页
+vendor/three.min.js              # Three.js 0.149.0（本地）
+assets/great-vibes-latin.woff2   # 标题字体（本地）
+```

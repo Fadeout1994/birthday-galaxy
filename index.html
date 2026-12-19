@@ -6,10 +6,9 @@
 <meta name="theme-color" content="#07040f" />
 <meta name="referrer" content="no-referrer" />
 <title>Happy Birthday · 星河生日蛋糕</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
 <style>
+/* 本地字体，避免依赖 Google Fonts（WPS 内置浏览器可能拦截外部字体） */
+@font-face{font-family:'Great Vibes';font-style:normal;font-weight:400;font-display:swap;src:url('assets/great-vibes-latin.woff2') format('woff2');}
 :root{
   color-scheme:dark;
   --accent:#ffd98a;
@@ -179,9 +178,35 @@ body.ready .hint{opacity:1}
 <canvas id="finale" aria-hidden="true"></canvas>
 <div id="error-overlay"><strong>无法启动 3D 星河场景</strong><p>请使用支持 WebGL 的最新版 Chrome、Edge、Safari 或 Firefox，并开启硬件加速后重试。</p></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>
+/* Three.js 加载器：优先同域本地资源（与参考页面同架构），失败再尝试备用 CDN。
+   任一步成功才启动场景，彻底规避单一 CDN 被 WPS 拦截导致「无法启动 3D 星河场景」。 */
 (function(){
+  var sources = [
+    'vendor/three.min.js',
+    'https://unpkg.com/three@0.149.0/build/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+  ];
+  var i = 0;
+  function loadNext(){
+    if (i >= sources.length) { window.__threeFailed = true; return; }
+    var s = document.createElement('script');
+    s.src = sources[i++];
+    s.onload = function(){
+      if (window.THREE) {
+        if (window.__threeFailedCheck) clearTimeout(window.__threeFailedCheck);
+        if (window.__threeReady) { var cb = window.__threeReady; window.__threeReady = null; cb(); }
+      }
+    };
+    s.onerror = loadNext;
+    document.head.appendChild(s);
+  }
+  loadNext();
+})();
+</script>
+<script>
+/* 主程序：等待 Three.js 就绪后再执行（本地优先加载，兼容 WPS 内置浏览器） */
+function __boot(){
 'use strict';
 if(!window.THREE){document.getElementById('error-overlay').classList.add('show');return;}
 
@@ -830,7 +855,19 @@ function loop(now){
 requestAnimationFrame(loop);
 setTimeout(()=>{if(!document.body.classList.contains('ready')){document.body.classList.remove('intro-pending');document.body.classList.add('ready');}},3600);
 showIntro();
-})();
+}
+
+/* 启动：THREE 已就绪直接跑；否则等加载器回调；最终失败显示错误遮罩 */
+if (window.THREE) {
+  __boot();
+} else if (window.__threeFailed) {
+  document.getElementById('error-overlay').classList.add('show');
+} else {
+  window.__threeReady = __boot;
+  window.__threeFailedCheck = setTimeout(function(){
+    if (!window.THREE) document.getElementById('error-overlay').classList.add('show');
+  }, 12000);
+}
 </script>
 </body>
 </html>
