@@ -29,20 +29,23 @@
 
 ## 运行
 
-直接用浏览器打开 `index.html` 即可。Three.js 与字体均已本地化（`vendor/`、`assets/`），**无外部 CDN 依赖**，可离线运行，在 WPS 内置浏览器等受限 WebView 中同样可用。
+直接用浏览器打开 `index.html` 即可。**无任何外部依赖**（Three.js 打包进 JS、字体 base64 内嵌），可完全离线运行，与参考页面 Galaxy Christmas Tree 同架构，在 WPS 内置浏览器等受限 WebView 中同样可用。
+
+> 注意：`index.html` 使用 ES module + 相对路径，需通过 HTTP(S) 访问（GitHub Pages 或本地 `python -m http.server`），直接双击 `file://` 打开会被浏览器 CORS 限制拦下 —— 这一点与参考页面一致。
 
 ## 技术
 
-- Three.js（本地 `vendor/three.min.js`，与参考页面同域的加载架构；缺失时自动回退 unpkg 备用 CDN）
-- Great Vibes 字体（本地 woff2）
+- Three.js r170（与参考页面同版本，打包进 `assets/index-*.js`，零外部 CDN）
+- 渲染器参数与参考页面逐项一致：`antialias:false, alpha:false, depth:true, stencil:false, powerPreference:"high-performance"`
+- Great Vibes 字体（base64 内嵌，零外部请求）
 - 自定义 GLSL 粒子着色器
 - Web Audio API
-- 纯 HTML / CSS / JavaScript，无构建步骤
+- 纯 HTML / CSS / ES Module，无运行时依赖
 
 ## 文件结构
 
 ```
-index.html                       # 完整单文件网页
-vendor/three.min.js              # Three.js 0.149.0（本地）
-assets/great-vibes-latin.woff2   # 标题字体（本地）
+index.html                    # HTML 外壳（与参考页面同构）
+assets/index-<hash>.js        # 应用 + Three.js r170（打包，~700KB）
+assets/index-<hash>.css       # 样式 + 内嵌字体
 ```

@@ -12,18 +12,24 @@
 - 默认分支：`main`
 - 本地仓库目录：`D:\00_claude\261219_fire\birthday-galaxy\site`
 
-## 二、文件结构
+## 二、文件结构（2026-12-19 按参考页面架构重构）
 
 ```
 site/
-├── index.html                       # 完整网页（HTML/CSS/JS/GLSL 全在里面）
-├── vendor/three.min.js              # Three.js 0.149.0（本地，勿走 CDN）
-├── assets/great-vibes-latin.woff2   # 标题字体（本地）
+├── index.html                       # HTML 外壳（<script type="module" crossorigin> + <link css>）
+├── assets/index-<hash>.js           # 应用 + Three.js r170 打包（ES module，零外部依赖）
+├── assets/index-<hash>.css          # 样式 + Great Vibes 字体 base64 内嵌
 ├── README.md                        # 项目说明
 └── HANDOFF.md                       # 本文件
 ```
 
-> **WPS 兼容性（2026-12-19 修复）**：此前页面从 cdn.jsdelivr.net 加载 Three.js，WPS 内置浏览器会拦截该外部 CDN，导致 `window.THREE` 为空、触发页内的「无法启动 3D 星河场景」错误遮罩。参考页面（Vite 打包）不依赖外部 CDN 所以正常。现已将 Three.js 与字体本地化（与参考页面同架构），并保留 unpkg 备用回退；实测页面外部请求为 0。**不要**把 `vendor/` 或 `assets/` 移出仓库。
+> **WPS 兼容性（2026-12-19 最终修复）**：与参考页面 Galaxy Christmas Tree 完全同构：
+> 1. **Three.js r170 打包进 ES module bundle**（同参考：Vite 产物同域加载，零 CDN）；
+> 2. **渲染器参数逐项对齐参考**：`antialias:false, alpha:false, depth:true, stencil:false, powerPreference:"high-performance", preserveDrawingBuffer:false`（此前用 `antialias:true, alpha:true`，是部分 WPS/WebView 上 WebGL 上下文创建失败的直接原因）；
+> 3. **字体 base64 内嵌进 CSS**，页面零外部网络请求；
+> 4. 静态 `<script type="module" crossorigin>` 标签（与参考一致，非动态注入）。
+>
+> 构建命令：`node build/bundle.mjs`（源码在 `build/src/`，产物写入 `site/`）。改代码改 `build/src/app.js` / `style.css` / `body.html`，然后重建。**不要**提交 `build/` 下的 three.module.min.js 等中间文件。
 
 工作目录里另有预览/测试用的文件（`birthday-galaxy/` 下的 `preview*.png`、`t*.png`、`theme-*.png`、`*.mjs`、`review.html`、`server.log` 等），**不要提交到仓库**。本地预览服务：`python -m http.server 8899`，确认页 `http://127.0.0.1:8899/review.html`。
 
@@ -39,23 +45,17 @@ site/
 - 3 档画质、Web Audio 生日快乐音乐、标题点击编辑、全屏、快捷键、手机端横向滑动工具栏
 - 配色选择、祝福、标题均保存在 localStorage（用 `store` 包装器，禁止直接访问）
 
-## 四、关键代码位置（index.html）
+## 四、关键代码位置（源码：build/src/）
 
-| 内容 | 大致行号 |
+| 内容 | 文件 |
 | --- | --- |
-| 样式（含移动端适配 `@media(max-width:720px)`） | 8–95 |
-| 工具栏 HTML | 134–155 |
-| `PALETTES` 配色定义 | 201–215 |
-| 粒子着色器 `vert` / `frag` | 约 220–270 |
-| `cakePoint()` / `scatterPoint()` 粒子采样 | 约 300–365 |
-| 烟花系统 `firework()` / `burstAt()` | 约 445–470 |
-| 文字烟花 `launchText()` | 约 510–535 |
-| 指针交互（点击/拖拽） | 约 578–608 |
-| 音乐 `toggleMusic()` | 约 610–640 |
-| `setTheme()` / 主题初始化 | 约 710–735 |
-| 渲染主循环 `loop()` | 约 780 起 |
+| 样式（含移动端适配 `@media(max-width:720px)`） | `build/src/style.css` |
+| 工具栏 / 弹窗 HTML | `build/src/body.html` |
+| 全部应用逻辑（配色 `PALETTES`、着色器 `vert`/`frag`、蛋糕/烟花/音乐/交互/主循环） | `build/src/app.js` |
+| 渲染器创建（WPS 兼容关键，勿改参数） | `app.js` 顶部 `new THREE.WebGLRenderer(...)` |
+| 构建脚本 | `build/bundle.mjs` |
 
-改配色：`PALETTES` 数组，每项 `{name, colors:[4个 hex]}`，顺序决定圆点排列。着色器 `pal()` 按 4 色循环渐变。
+改配色：`PALETTES` 数组，每项 `{name, colors:[4个 hex]}`，顺序决定圆点排列。着色器 `pal()` 按 4 色循环渐变。改完运行 `node build/bundle.mjs` 重新生成 `site/index.html` 与 `site/assets/*`。
 
 ## 五、认证与发布流程
 
@@ -83,7 +83,9 @@ curl -s -o /dev/null -w "%{http_code}" https://fadeout1994.github.io/birthday-ga
 
 ## 六、注意事项
 
-- 页面资源已全部本地化（`vendor/three.min.js`、`assets/*.woff2`），可离线运行；禁止改回 jsdelivr 等外链，WPS/受限 WebView 会拦截导致报错。
+- 页面零外部依赖（Three.js 打包、字体 base64）；禁止改回任何 CDN 外链，WPS/受限 WebView 会拦截导致报错。
+- 渲染器参数必须保持与参考页面一致（`antialias:false, alpha:false`），不要改回 `antialias:true/alpha:true`。
+- `index.html` 使用 ES module，需经 HTTP(S) 访问（GitHub Pages 或本地 http.server），`file://` 双击打开不可用——参考页面同样如此。
 - 自动模式曾拦截过"创建公开仓库"和 Artifact 发布，原因是未明确授权公开可见性；后续创建公开资源需用户明确说"公开"。
 - 测试脚本（`*.mjs`）用 CDP 驱动无头 Chrome，端口 9333–9338；偶发 Three.js CDN 加载失败会显示错误遮罩，重跑即可。
 - 用户偏好：回复用简体中文；改动前不需要反复确认，做完直接给结果；公开仓库需明确授权。
